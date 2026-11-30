@@ -3,7 +3,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Install', 'Watch', 'Uninstall')]
-    [string]$Mode = 'Install'
+    [string]$Mode = 'Install',
+
+    [string]$TriggerEventId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -154,6 +156,74 @@ function Take-WebcamPhoto([string]$OutputPath) {
     }
 }
 
+function Test-LockedConsoleSession {
+    if (-not ('LoginCatch.ConsoleSession' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace LoginCatch {
+    public static class ConsoleSession {
+        private const int WtsSessionInfoEx = 25;
+        private const int WtsSessionStateLocked = 0;
+
+        // Read only the prefix of WTSINFOEX_LEVEL1_W. Its LARGE_INTEGER fields
+        // give the native structure eight-byte alignment.
+        [StructLayout(LayoutKind.Explicit)]
+        private struct SessionInfoLevel1 {
+            [FieldOffset(0)] public uint SessionId;
+            [FieldOffset(8)] public int SessionFlags;
+            [FieldOffset(0)] private long nativeAlignment;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SessionInfo {
+            public uint Level;
+            public SessionInfoLevel1 Data;
+        }
+
+        [DllImport("kernel32.dll")]
+        private static extern uint WTSGetActiveConsoleSessionId();
+
+        [DllImport("wtsapi32.dll", ExactSpelling = true)]
+        private static extern bool WTSQuerySessionInformationW(IntPtr server, uint sessionId,
+            int infoClass, out IntPtr buffer, out uint bytesReturned);
+
+        [DllImport("wtsapi32.dll")]
+        private static extern void WTSFreeMemory(IntPtr buffer);
+
+        public static bool IsLocked() {
+            uint sessionId;
+            using (var process = Process.GetCurrentProcess()) {
+                sessionId = (uint)process.SessionId;
+            }
+            if (sessionId != WTSGetActiveConsoleSessionId()) {
+                return false;
+            }
+
+            IntPtr buffer;
+            uint bytesReturned;
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, sessionId, WtsSessionInfoEx, out buffer, out bytesReturned)) {
+                return false;
+            }
+            try {
+                if (bytesReturned < Marshal.SizeOf(typeof(SessionInfo))) {
+                    return false;
+                }
+                var info = (SessionInfo)Marshal.PtrToStructure(buffer, typeof(SessionInfo));
+                return info.Level == 1 && info.Data.SessionId == sessionId && info.Data.SessionFlags == WtsSessionStateLocked;
+            } finally {
+                WTSFreeMemory(buffer);
+            }
+        }
+    }
+}
+'@
+    }
+    return [LoginCatch.ConsoleSession]::IsLocked()
+}
+
 function New-LoginTaskXml([string]$UserSid, [string]$ScriptPath) {
     # The event subscription runs in Task Scheduler. The action does not read the Security log.
     # Windows Hello PIN failures can appear as STATUS_SMARTCARD_WRONG_PIN (0xC0000380).
@@ -166,23 +236,39 @@ function New-LoginTaskXml([string]$UserSid, [string]$ScriptPath) {
         or Data[@Name='Status']='0xC000006A' or Data[@Name='SubStatus']='0xC000006A'
         or Data[@Name='Status']='0xc0000380' or Data[@Name='SubStatus']='0xc0000380'
         or Data[@Name='Status']='0xC0000380' or Data[@Name='SubStatus']='0xC0000380')]]</Select>
+    <Select Path="Security">*[System[EventID=4629] and EventData[
+      Data[@Name='LogonType']='2' or Data[@Name='LogonType']='7' or Data[@Name='LogonType']='11' or Data[@Name='LogonType']='13']]</Select>
   </Query>
 </QueryList>
 '@
+    # Older Windows builds report biometric mismatches in the Biometrics channel.
+    $biometricLog = Get-WinEvent -ListLog 'Microsoft-Windows-Biometrics/Operational' -ErrorAction SilentlyContinue
+    if ($biometricLog.IsEnabled) {
+        $biometricQuery = @'
+  <Query Id="1" Path="Microsoft-Windows-Biometrics/Operational">
+    <Select Path="Microsoft-Windows-Biometrics/Operational">*[System[EventID=1002 or EventID=1005] and EventData[Data[@Name='SensorPool']='1']]</Select>
+  </Query>
+</QueryList>
+'@
+        $subscription = $subscription.Replace('</QueryList>', $biometricQuery)
+    }
     $subscriptionXml = [Security.SecurityElement]::Escape($subscription)
-    $arguments = [Security.SecurityElement]::Escape("-NoProfile -NonInteractive -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`" -Mode Watch")
+    $arguments = [Security.SecurityElement]::Escape("-NoProfile -NonInteractive -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`" -Mode Watch -TriggerEventId `"`$(TriggerEventId)`"")
     $workingDirectory = [Security.SecurityElement]::Escape([IO.Path]::GetDirectoryName($ScriptPath))
     $executable = [Security.SecurityElement]::Escape((Join-Path $PSHOME 'powershell.exe'))
 
     return @"
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Wysyła alert Telegram i zdjęcie z kamery po wpisaniu błędnego hasła lub PIN-u na tym komputerze.</Description>
+    <Description>Wysyła alert Telegram i zdjęcie z kamery po nieudanym logowaniu hasłem, PIN-em, odciskiem palca lub twarzą.</Description>
   </RegistrationInfo>
   <Triggers>
     <EventTrigger>
       <Enabled>true</Enabled>
       <Subscription>$subscriptionXml</Subscription>
+      <ValueQueries>
+        <Value name="TriggerEventId">Event/System/EventID</Value>
+      </ValueQueries>
     </EventTrigger>
   </Triggers>
   <Principals>
@@ -258,6 +344,12 @@ function Install-LoginWatch {
 }
 
 function Invoke-LoginAlert {
+    if ($TriggerEventId -and $TriggerEventId -notin @('4625', '4629', '1002', '1005')) {
+        return
+    }
+    if ($TriggerEventId -in @('4629', '1002', '1005') -and -not (Test-LockedConsoleSession)) {
+        return
+    }
     $config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
     $now = [DateTimeOffset]::Now
     $stampPath = Join-Path $root 'last-alert.txt'
