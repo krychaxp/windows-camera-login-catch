@@ -1,6 +1,6 @@
 # Windows Camera Login Catch
 
-Gdy ktoś wpisze błędne hasło na zablokowanym laptopie z Windows, dostaniesz powiadomienie na Telegram. Skrypt dołączy jedno zdjęcie z kamery. Jeśli kamera będzie niedostępna, wyśle sam tekst.
+Gdy ktoś wpisze błędne hasło lub PIN na zablokowanym laptopie z Windows, dostaniesz powiadomienie na Telegram. Skrypt dołączy jedno zdjęcie z kamery. Jeśli kamera będzie niedostępna, wyśle sam tekst.
 
 ## 1. Przygotuj Telegram
 
@@ -30,7 +30,7 @@ Jeśli instalator nie znalazł czatu, wyślij nową wiadomość do swojego bota 
 ## 3. Sprawdź alert ze zdjęciem
 
 1. Naciśnij **Win + L**, żeby zablokować ekran.
-2. Jeśli Windows wyświetla pole na PIN, wybierz **Opcje logowania → Hasło**. Wpisz celowo błędne hasło i naciśnij **Enter**.
+2. Wpisz raz błędny PIN lub hasło i zatwierdź próbę. Następnie odblokuj komputer prawidłowym PIN-em lub hasłem.
 3. Sprawdź czat z botem. Powinien pojawić się alert ze zdjęciem albo wiadomość, że kamera była niedostępna.
 
 Alerty działają po zablokowaniu ekranu, kiedy nadal jesteś zalogowany do Windows. Jeśli przychodzi sam tekst, sprawdź w ustawieniach prywatności Windows, czy aplikacje klasyczne mają dostęp do kamery. Kolejny alert może pojawić się najwcześniej po 15 sekundach.

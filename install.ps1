@@ -156,10 +156,16 @@ function Take-WebcamPhoto([string]$OutputPath) {
 
 function New-LoginTaskXml([string]$UserSid, [string]$ScriptPath) {
     # The event subscription runs in Task Scheduler. The action does not read the Security log.
+    # Windows Hello PIN failures can appear as STATUS_SMARTCARD_WRONG_PIN (0xC0000380).
     $subscription = @'
 <QueryList>
   <Query Id="0" Path="Security">
-    <Select Path="Security">*[System[EventID=4625] and EventData[(Data[@Name='LogonType']='2' or Data[@Name='LogonType']='7' or Data[@Name='LogonType']='11' or Data[@Name='LogonType']='13') and (Data[@Name='SubStatus']='0xc000006a' or Data[@Name='Status']='0xc000006a' or Data[@Name='SubStatus']='0xC000006A' or Data[@Name='Status']='0xC000006A')]]</Select>
+    <Select Path="Security">*[System[EventID=4625] and EventData[
+      (Data[@Name='LogonType']='2' or Data[@Name='LogonType']='7' or Data[@Name='LogonType']='11' or Data[@Name='LogonType']='13')
+      and (Data[@Name='Status']='0xc000006a' or Data[@Name='SubStatus']='0xc000006a'
+        or Data[@Name='Status']='0xC000006A' or Data[@Name='SubStatus']='0xC000006A'
+        or Data[@Name='Status']='0xc0000380' or Data[@Name='SubStatus']='0xc0000380'
+        or Data[@Name='Status']='0xC0000380' or Data[@Name='SubStatus']='0xC0000380')]]</Select>
   </Query>
 </QueryList>
 '@
@@ -171,7 +177,7 @@ function New-LoginTaskXml([string]$UserSid, [string]$ScriptPath) {
     return @"
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Wysyła alert Telegram i zdjęcie z kamery po błędnym haśle wpisanym na tym komputerze.</Description>
+    <Description>Wysyła alert Telegram i zdjęcie z kamery po wpisaniu błędnego hasła lub PIN-u na tym komputerze.</Description>
   </RegistrationInfo>
   <Triggers>
     <EventTrigger>
@@ -271,7 +277,7 @@ function Invoke-LoginAlert {
         $secret.Dispose()
     }
     $candidate = Join-Path $PSScriptRoot ('camera-' + [Guid]::NewGuid().ToString('N') + '.jpg')
-    $message = "Błędne hasło logowania Windows na $env:COMPUTERNAME. $($now.ToString('yyyy-MM-dd HH:mm:ss zzz'))."
+    $message = "Nieudana próba logowania do Windows na $env:COMPUTERNAME. $($now.ToString('yyyy-MM-dd HH:mm:ss zzz'))."
 
     try {
         $photoPath = $null
