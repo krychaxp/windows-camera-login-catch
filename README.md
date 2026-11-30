@@ -1,0 +1,52 @@
+# Windows Camera Login Catch
+
+Gdy ktoś wpisze błędne hasło na zablokowanym laptopie z Windows, dostaniesz powiadomienie na Telegram. Skrypt dołączy jedno zdjęcie z kamery. Jeśli kamera będzie niedostępna, wyśle sam tekst.
+
+## 1. Przygotuj Telegram
+
+Jeśli pierwszy raz używasz Telegrama, zainstaluj aplikację na telefonie i załóż konto. Żeby łatwo skopiować token, możesz potem otworzyć Telegram na laptopie. [Pobierz Telegram](https://telegram.org/apps) · [Otwórz Telegram w przeglądarce](https://web.telegram.org/)
+
+1. Otwórz czat z oficjalnym botem do tworzenia botów. Kliknij **Start**, jeśli widzisz ten przycisk, i wyślij `/newbot`. [Otwórz @BotFather](https://t.me/BotFather)
+2. Podaj nazwę, np. `Alerty z laptopa`, a potem nazwę użytkownika kończącą się na `bot`, np. `MojeAlertyLaptopaBot`. Jeśli jest zajęta, wybierz inną.
+3. `@BotFather` odeśle link do Twojego nowego bota i **token**, czyli długi klucz zaczynający się od cyfr i dwukropka. Przygotuj go do skopiowania. Traktuj go jak hasło.
+4. Kliknij otrzymany link do **swojego nowego bota** i naciśnij **Start**. Jeśli czat jest już otwarty, wyślij `/start`. W tym czacie będą pojawiały się alerty.
+
+## 2. Zainstaluj na laptopie
+
+Potrzebujesz dostępu do Internetu i konta Windows z uprawnieniami administratora. Na tym koncie otwórz menu **Start** i wpisz `Windows PowerShell`. Kliknij wynik prawym przyciskiem i wybierz **Uruchom jako administrator**. Jeśli Windows zapyta, czy zezwolić na zmiany, kliknij **Tak**.
+
+Skopiuj całą linię z ramki, wklej ją do okna PowerShell klawiszami **Ctrl + V** i naciśnij **Enter**.
+
+```powershell
+$installer = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N') + '.ps1'); try { Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/krychaxp/windows-camera-login-catch/master/install.ps1' -OutFile $installer -ErrorAction Stop; & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $installer } finally { Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue }
+```
+
+1. Gdy PowerShell zapyta o **Token bota z @BotFather**, wróć do wiadomości od `@BotFather` w Telegramie i skopiuj cały token. Wklej go do PowerShella i naciśnij **Enter**. PowerShell ukrywa wklejone znaki.
+2. Przy pytaniu **Chat ID** naciśnij **Enter**. Instalator sam znajdzie Twój prywatny czat z botem. Jeśli znasz numer czatu, możesz go wpisać ręcznie.
+3. Gdy PowerShell pokaże **Gotowe**, sprawdź, czy na czacie z Twoim botem pojawiła się wiadomość testowa.
+
+Jeśli instalator nie znalazł czatu, wyślij nową wiadomość do swojego bota i wklej polecenie instalacji jeszcze raz. Jeśli bot ma kilka prywatnych czatów, utwórz nowego bota tylko do alertów lub podaj numer właściwego czatu.
+
+## 3. Sprawdź alert ze zdjęciem
+
+1. Naciśnij **Win + L**, żeby zablokować ekran.
+2. Jeśli Windows wyświetla pole na PIN, wybierz **Opcje logowania → Hasło**. Wpisz celowo błędne hasło i naciśnij **Enter**.
+3. Sprawdź czat z botem. Powinien pojawić się alert ze zdjęciem albo wiadomość, że kamera była niedostępna.
+
+Alerty działają po zablokowaniu ekranu, kiedy nadal jesteś zalogowany do Windows. Jeśli przychodzi sam tekst, sprawdź w ustawieniach prywatności Windows, czy aplikacje klasyczne mają dostęp do kamery. Kolejny alert może pojawić się najwcześniej po 15 sekundach.
+
+Zdjęcie trafia na skonfigurowany czat Telegram. Plik lokalny jest usuwany po próbie wysłania. Token jest szyfrowany dla konta Windows podczas instalacji.
+
+## Odinstalowanie
+
+Uruchom Windows PowerShell jako administrator na tym samym koncie i wklej poniższą linię.
+
+```powershell
+$installer = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N') + '.ps1'); try { Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/krychaxp/windows-camera-login-catch/master/install.ps1' -OutFile $installer -ErrorAction Stop; & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $installer -Mode Uninstall } finally { Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue }
+```
+
+Odinstalowanie usuwa zadanie Harmonogramu, ustawienia i lokalne logi. Windows nadal rejestruje nieudane logowania w dzienniku zabezpieczeń.
+
+## Licencja
+
+[MIT](LICENSE)
