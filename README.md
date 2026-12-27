@@ -21,7 +21,7 @@ Jeśli pierwszy raz używasz Telegrama, zainstaluj aplikację na telefonie i za�
 
 ## 2. Zainstaluj na laptopie
 
-Potrzebujesz dostępu do Internetu i konta Windows z uprawnieniami administratora. Na tym koncie otwórz menu **Start** i wpisz `Windows PowerShell`. Kliknij **Uruchom jako administrator** (lub kliknij wynik prawym przyciskiem i wybierz tę opcję). Jeśli Windows zapyta, czy zezwolić na zmiany, kliknij **Tak**.
+Potrzebujesz dostępu do Internetu i konta Windows z uprawnieniami administratora. Instalator wymaga Windows PowerShell 5.1 (edycja Desktop). Na tym koncie otwórz menu **Start** i wpisz `Windows PowerShell`. Kliknij **Uruchom jako administrator** (lub kliknij wynik prawym przyciskiem i wybierz tę opcję). Jeśli Windows zapyta, czy zezwolić na zmiany, kliknij **Tak**.
 
 ![Otwórz Windows PowerShell jako administrator i kliknij Tak](docs/images/04-windows-powershell-uac.png)
 
@@ -53,6 +53,8 @@ Alerty działają po zablokowaniu ekranu, kiedy nadal jesteś zalogowany do Wind
 
 Zdjęcie trafia na skonfigurowany czat Telegram. Plik lokalny jest usuwany po próbie wysłania. Token jest szyfrowany dla konta Windows podczas instalacji.
 
+Jeśli alert nie dotarł, naciśnij **Win + R**, wpisz `%LOCALAPPDATA%\WindowsCameraLoginCatch` i naciśnij **Enter**. W pliku `events.log` znajdziesz informacje o wysłanych alertach i ewentualnych błędach, jeśli skrypt je zapisał.
+
 ## Odinstalowanie
 
 Uruchom Windows PowerShell jako administrator na tym samym koncie i wklej poniższą linię.
@@ -62,6 +64,10 @@ $installer = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N') + '.ps1'); try
 ```
 
 Odinstalowanie usuwa zadanie Harmonogramu, ustawienia i lokalne logi. Windows nadal rejestruje nieudane logowania w dzienniku zabezpieczeń.
+
+## Dla osób edytujących repozytorium
+
+Polecenie `node --test` sprawdza teksty skryptu i dokumentacji. Nie uruchamia instalatora ani kamery.
 
 ## Licencja
 
