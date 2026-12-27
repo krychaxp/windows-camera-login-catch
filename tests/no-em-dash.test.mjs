@@ -11,12 +11,27 @@ const SKIPPED =
   /(?:^|\/)(?:docs|tests?|__tests__|__mocks__|__screenshots__|e2e|migrations|skills|\.[^/]+)\/|\.(?:test|spec)\.|\.min\.|-lock\./;
 const EM_DASH = /\u2014|&mdash;|&#8212;|&#x2014;|\\u2014/i;
 
+// Grupa 1 to string (zostaje bez zmian), grupa 2 to znak przed komentarzem.
 function commentPattern(file) {
-  if (/\.(?:html|svg|xml|mdx?)$/.test(file)) return /()<!--[\s\S]*?-->/g;
-  if (file.endsWith('.sql')) return /()(?:--.*$|\/\*[\s\S]*?\*\/)/gm;
-  if (/\.(?:py|sh|ps1)$/.test(file)) return /(^|\s)#.*$/gm;
+  if (/\.(?:html|svg|xml|mdx?)$/.test(file)) return /()()<!--[\s\S]*?-->/g;
+  if (file.endsWith('.sql'))
+    return /('[^']*'|"[^"]*")|()(?:--.*$|\/\*[\s\S]*?\*\/)/gm;
+  if (/\.(?:py|sh|ps1)$/.test(file))
+    return /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(^|\s)#.*$/gm;
   if (/\.(?:json|txt|webmanifest)$/.test(file)) return null;
-  return /(^|[\s{}()[\],;])(?:\/\*[\s\S]*?\*\/|\/\/.*$)/gm;
+  // Cudzysłów po literze to apostrof w tekście, nie początek stringa.
+  return /((?<!\w)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|`(?:\\.|[^`\\])*`|(?:[=(,:!&|?[{};]|\breturn)\s*\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/)|(^|[\s{}()[\],;])(?:\/\*[\s\S]*?\*\/|\/\/.*$)/gm;
+}
+
+// Komentarze zamieniamy na spacje, żeby nie przesunąć numerów linii.
+function maskComments(file, source) {
+  const pattern = commentPattern(file);
+  if (!pattern) return source;
+  return source.replace(pattern, (match, text, prefix) => {
+    if (text) return match;
+    const kept = prefix ?? '';
+    return kept + match.slice(kept.length).replace(/[^\n]/g, ' ');
+  });
 }
 
 function git(args) {
@@ -45,15 +60,7 @@ function findEmDashes() {
     const source = readFileSync(path, 'utf8');
     if (!EM_DASH.test(source)) return [];
 
-    const pattern = commentPattern(file);
-    // Komentarze zamieniamy na spacje, żeby nie przesunąć numerów linii.
-    const visible = pattern
-      ? source.replace(
-          pattern,
-          (match, prefix) =>
-            prefix + match.slice(prefix.length).replace(/[^\n]/g, ' '),
-        )
-      : source;
+    const visible = maskComments(file, source);
     const lines = source.split('\n');
 
     return visible
@@ -69,3 +76,14 @@ function findEmDashes() {
 test('brak em dashy w tekstach widocznych dla użytkownika', () => {
   assert.deepEqual(findEmDashes(), []);
 });
+
+for (const [file, code, comment] of [
+  ['b.ts', 'f(/`/);', ' // \u2014 `x`'],
+  ['a.ts', 'const a = "x // \u2014";', ' // \u2014'],
+  ['a.sql', "select 'x -- \u2014';", ' -- \u2014'],
+  ['a.sh', 'echo "x # \u2014"', ' # \u2014'],
+]) {
+  test(`maskuje komentarz, ale nie string w ${file}`, () => {
+    assert.equal(maskComments(file, code + comment), code + ' '.repeat(comment.length));
+  });
+}
