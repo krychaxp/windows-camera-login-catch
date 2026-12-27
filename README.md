@@ -33,8 +33,8 @@ $installer = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N') + '.ps1'); try
 
 ![Skopiuj całe polecenie jednym kliknięciem](docs/images/05-github-copy-command.png)
 
-1. Gdy PowerShell zapyta o **Token bota z @BotFather**, wróć do wiadomości od `@BotFather` w Telegramie i skopiuj cały token. Wklej go do PowerShella i naciśnij **Enter**. PowerShell ukrywa wklejone znaki (zobaczysz same gwiazdki `****` — to normalne).
-2. Przy pytaniu **Chat ID** nic nie wpisuj — naciśnij **Enter**. Instalator sam znajdzie Twój prywatny czat z botem. Jeśli znasz numer czatu, możesz go wpisać ręcznie.
+1. Gdy PowerShell zapyta o **Token bota z @BotFather**, wróć do wiadomości od `@BotFather` w Telegramie i skopiuj cały token. Wklej go do PowerShella i naciśnij **Enter**. PowerShell ukrywa wklejone znaki (zobaczysz same gwiazdki `****` - to normalne).
+2. Przy pytaniu **Chat ID** nic nie wpisuj - naciśnij **Enter**. Instalator sam znajdzie Twój prywatny czat z botem. Jeśli znasz numer czatu, możesz go wpisać ręcznie.
 3. Gdy PowerShell pokaże **Gotowe**, możesz zamknąć okno i sprawdzić, czy na czacie z Twoim botem pojawiła się wiadomość testowa.
 
 ![Wklej polecenie, token i zatwierdź klawiszem Enter w oknie PowerShell](docs/images/06-powershell-install.png)
